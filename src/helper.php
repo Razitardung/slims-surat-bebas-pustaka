@@ -92,6 +92,89 @@ if (!function_exists('getStatic')) {
     }
 }
 
+if (!function_exists('getStaticImagePath')) {
+    /**
+     * Find static image file by base name (supports png, jpg, jpeg, gif).
+     */
+    function getStaticImagePath(string $baseName): ?string {
+        $staticDir = rtrim(getBaseDir('static'), '\\/') . DS;
+        foreach (['png', 'jpg', 'jpeg', 'gif'] as $ext) {
+            foreach ([$ext, strtoupper($ext)] as $variant) {
+                $candidate = $staticDir . $baseName . '.' . $variant;
+                if (file_exists($candidate)) {
+                    return $candidate;
+                }
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('getStaticImageDataUri')) {
+    /**
+     * Return base64 data URI for a static image or empty string if missing.
+     */
+    function getStaticImageDataUri(string $baseName): string {
+        $path = getStaticImagePath($baseName);
+        if ($path === null) {
+            return '';
+        }
+
+        $mime = mime_content_type($path) ?: 'image/png';
+        return 'data:' . $mime . ';base64, ' . base64_encode(file_get_contents($path));
+    }
+}
+
+if (!function_exists('getDefaultBebasPustakaFields')) {
+    /**
+     * Default Indonesian school wording for Surat Keterangan Bebas Pustaka.
+     */
+    function getDefaultBebasPustakaFields(): array {
+        return [
+            'letternumber' => '421.3/{no}/PERPUS/{rm}/{y}',
+            'openstate' => 'Yang bertanda tangan di bawah ini, Kepala Perpustakaan Sekolah menerangkan dengan sesungguhnya bahwa siswa/anggota perpustakaan tersebut di bawah ini:',
+            'closestate' => 'Nama tersebut di atas dinyatakan tidak memiliki tanggungan peminjaman buku/koleksi maupun denda di perpustakaan sekolah. Demikian surat keterangan bebas pustaka ini dibuat untuk dapat dipergunakan sebagaimana mestinya.',
+            'city' => 'Jakarta',
+            'librarian_position' => 'Kepala Perpustakaan',
+            'librarian' => 'Nama Kepala Perpustakaan',
+            'numid' => 'NIP. -',
+        ];
+    }
+}
+
+if (!function_exists('getBebasPustakaConfig')) {
+    /**
+     * Load plugin config merged with default school fields and images.
+     */
+    function getBebasPustakaConfig(): array {
+        $defaults = [
+            'fields' => getDefaultBebasPustakaFields(),
+            'default_provider' => [
+                'Dompdf', \BebasPustaka\Providers\Dompdf::class
+            ],
+            'default_template' => 'default.html',
+        ];
+
+        $saved = config('bebas_pustaka', []);
+        if (!is_array($saved)) {
+            $saved = [];
+        }
+
+        $fields = $defaults['fields'];
+        foreach (($saved['fields'] ?? []) as $key => $value) {
+            if ($value !== null && $value !== '') {
+                $fields[$key] = $value;
+            }
+        }
+
+        return [
+            'fields' => $fields,
+            'default_provider' => $saved['default_provider'] ?? $defaults['default_provider'],
+            'default_template' => $saved['default_template'] ?? $defaults['default_template'],
+        ];
+    }
+}
+
 if (!function_exists('parseToTemplate')) {
     function parseToTemplate(string $template, array $data) {
         foreach ($data as $key => $value) {

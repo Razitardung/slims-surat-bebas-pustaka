@@ -1,15 +1,20 @@
 <?php
 /**
  * Plugin Name: Bebas Pustaka
- * Plugin URI: -
- * Description: -
- * Version: 1.0.0
- * Author: -
- * Author URI: -
+ * Plugin URI: https://github.com/drajathasan/slims-bebas-pustaka
+ * Description: Plugin untuk menyeleksi siswa/anggota tanpa tanggungan pinjaman aktif dan mencetak Surat Keterangan Bebas Pustaka (PDF).
+ * Version: 3.0.0
+ * Author: Drajat Hasan
+ * Author URI: https://github.com/drajathasan
  */
 use SLiMS\Plugins;
 
 $plugin = Plugins::getInstance();
 
-Plugins::getInstance()->registerAutoload(__DIR__);
-Plugins::menu('circulation', 'Bebas Pustaka', __DIR__ . '/pages/bebas_pustaka.php');
+$plugin->registerAutoload(__DIR__);
+$plugin->registerMenu(
+    'circulation',
+    'Bebas Pustaka',
+    __DIR__ . '/pages/bebas_pustaka.php',
+    'Cetak Surat Keterangan Bebas Pustaka bagi siswa/anggota tanpa pinjaman aktif'
+);

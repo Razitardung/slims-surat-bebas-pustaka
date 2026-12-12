@@ -1,5 +1,16 @@
 # Bebas Pustaka
-Plugin ini merupakan versi terbaru dari [FLL](https://github.com/drajathasan/fll) dengan fitur yang baru dan mudah digunakan serta kompatibel dengan SLiMS 9.6.1.
+Plugin SLiMS untuk menyeleksi siswa/anggota yang tidak memiliki tanggungan pinjaman aktif dan mencetak **Surat Keterangan Bebas Pustaka** dalam format PDF (kompatibel dengan SLiMS 9.6.1+ / 9.8.0).
+
+## Tugas & Fitur Utama
+- **Seleksi Otomatis Bebas Pinjaman**: Menampilkan daftar siswa/anggota (`member`) yang tidak sedang meminjam koleksi (`is_return = 0 AND is_lent = 1`), lengkap dengan kolom **NIS / ID Anggota**, **Nama Siswa / Anggota**, dan **Kelas / Jurusan** (`inst_name`).
+- **Pencarian & Antrian Cetak**: Mendukung pencarian berdasarkan NIS, nama, atau kelas/jurusan, serta cetak massal hingga 50 surat sekaligus melalui antrian cetak.
+- **Penomoran Surat Permanen**: Nomor urut `{no}` disimpan di tabel `bebas_pustaka_history` dan melekat per `member_id`, sehingga pencetakan ulang untuk siswa yang sama tetap memakai nomor surat sebelumnya.
+- **Pengaturan & Live Preview**: Pengaturan format nomor surat, kalimat pembuka/penutup baku sekolah, kota, jabatan/nama/NIP kepala perpustakaan, kop surat, dan tanda tangan disertai pratinjau PDF langsung.
+
+## Placeholder Template
+- Data siswa: `{member_id}`, `{member_name}`, `{inst_name}` (Kelas/Jurusan), `{member_address}`
+- Surat & tanggal: `{letternumber}`, `{no}`, `{rm}` (bulan Romawi), `{m}`, `{zm}`, `{y}`, `{date}`
+- Pejabat & gambar: `{openstate}`, `{closestate}`, `{city}`, `{librarian_position}`, `{librarian}`, `{numid}`, `{headerimage}`, `{signature}`
 
 # Unduh
 [Disini](https://github.com/drajathasan/slims-bebas-pustaka/releases/download/v3.0.0/slims-bebas-pustaka-3.0.0.zip)

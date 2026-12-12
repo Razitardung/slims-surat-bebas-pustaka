@@ -2,7 +2,7 @@
 /**
  * @Created by          : Drajat Hasan
  * @Date                : 2022-06-08 13:47:37
- * @File name           : index.php
+ * @File name           : bebas_pustaka.php
  */
 
 use SLiMS\Plugins;
@@ -54,7 +54,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'clear')
     unset($_GET['action']);
 
     // Set alert
-    utility::jsToastr('Sukses', 'atrian cetak berhasil dibersihkan', 'success');
+    utility::jsToastr('Sukses', 'Antrian cetak berhasil dibersihkan', 'success');
 
     echo <<<HTML
     <script>
@@ -74,7 +74,7 @@ if (isset($_POST['itemID']))
     }
 
     $_SESSION['bebas_pustaka'] = array_merge($_SESSION['bebas_pustaka'], $_POST['itemID']);
-    utility::jsToastr('Sukses', 'Berhasil menambkan data kedalam antrian cetak', 'success');
+    utility::jsToastr('Sukses', 'Berhasil menambahkan data ke dalam antrian cetak', 'success');
     $queueCount = count($_SESSION['bebas_pustaka']);
     echo <<<HTML
     <script>
@@ -91,7 +91,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'settings') {
 
 if (isset($_GET['action']) && $_GET['action'] === 'print')
 {
-    if (count($_SESSION['bebas_pustaka']) < 1) {
+    if (!isset($_SESSION['bebas_pustaka']) || count($_SESSION['bebas_pustaka']) < 1) {
         include_once __DIR__ . DS . 'nodata_to_print.php';
         exit;
     }
@@ -104,7 +104,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'print')
     Factory::useProvider($provider[0]);
 
     $questionMark = trim(str_repeat('?,', count($_SESSION['bebas_pustaka'])), ',');
-    $member = DB::getInstance()->prepare('select member_id, member_name, member_address from member where member_id in (' . $questionMark . ')');
+    $member = DB::getInstance()->prepare('select member_id, member_name, inst_name, member_address from member where member_id in (' . $questionMark . ')');
     $member->execute($_SESSION['bebas_pustaka']);
 
     $content = [];
@@ -128,15 +128,17 @@ if (isset($_GET['action']) && $_GET['action'] === 'print')
             <div class="btn-group">
                 <a target="blindSubmit" href="<?= $_SERVER['PHP_SELF'] . '?' . httpQuery(['action' => 'clear']) ?>" class="notAJAX btn btn-danger mx-1"><?= __('Clear Print Queue') ?></a>
                 <a href="<?= $_SERVER['PHP_SELF'] . '?' . httpQuery(['action' => 'print']) ?>" id="print" width="765" height="500" class="notAJAX openPopUp btn btn-primary mx-1">Cetak Surat Bebas Pustaka</a>
-                <a href="<?= $_SERVER['PHP_SELF'] . '?' . httpQuery(['action' => 'settings']) ?>" id="setting" class="notAJAX btn btn-default openPopUp mx-1" title="Ubah Pengaturan Bebas Pustaka">Ubah Pengaturan Bebas Pustaka</a>
+                <a href="<?= $_SERVER['PHP_SELF'] . '?' . httpQuery(['action' => 'settings']) ?>" id="setting" class="notAJAX btn btn-default openPopUp mx-1" title="Pengaturan Surat Bebas Pustaka">Pengaturan Surat</a>
             </div>
             <form name="search" action="<?= $_SERVER['PHP_SELF'] . '?' . httpQuery() ?>" id="search" method="get" class="form-inline"><?php echo __('Search'); ?>
-                <input type="text" name="keywords" class="form-control col-md-3"/>
+                <input type="text" name="keywords" class="form-control col-md-3" placeholder="NIS / Nama / Kelas..."/>
                 <input type="submit" id="doSearch" value="<?php echo __('Search'); ?>"
                         class="s-btn btn btn-default"/>
             </form>
         </div>
         <div class="infoBox">
+            <div>Daftar di bawah menampilkan siswa/anggota yang <strong>tidak memiliki tanggungan pinjaman buku aktif</strong> dan siap dicetakkan <strong>Surat Keterangan Bebas Pustaka</strong>.</div>
+            <div>
         <?php
         echo __('Maximum').' <strong class="text-danger">'.$max_print.'</strong> '.__('records can be printed at once. Currently there is').' ';
         if (isset($_SESSION['bebas_pustaka'])) {
@@ -144,6 +146,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'print')
         } else { echo '<strong id="queueCount" class="text-danger">0</strong>'; }
         echo ' '.__('in queue waiting to be printed.');
         ?>
+            </div>
         </div>
     </div>
     <script>
@@ -195,7 +198,7 @@ $datagrid = new simbio_datagrid();
  * - Jangan lupa menyertakan kolom yang bersifat PK (Primary Key) / FK (Foreign Key) pada urutan pertama,
  *   karena kolom tersebut digunakan untuk pengait pada proses lain.
  */
- $datagrid->setSQLColumn('m.member_id, m.member_id AS `ID Anggota`, m.member_name AS `Nama Anggota`');
+ $datagrid->setSQLColumn('m.member_id, m.member_id AS `NIS / ID Anggota`, m.member_name AS `Nama Siswa / Anggota`, m.inst_name AS `Kelas / Jurusan`');
 
 /** 
  * Pencarian data
@@ -212,7 +215,7 @@ $criteria = ' m.member_id NOT IN (SELECT l.member_id FROM loan AS l WHERE l.is_r
  if (isset($_GET['keywords']) AND $_GET['keywords']) 
  {
      $keywords = utility::filterData('keywords', 'get', true, true, true);
-     $criteria .= ' AND (member_id LIKE "%'.$keywords.'%" OR member_name LIKE "%'.$keywords.'%")';
+     $criteria .= ' AND (m.member_id LIKE "%'.$keywords.'%" OR m.member_name LIKE "%'.$keywords.'%" OR m.inst_name LIKE "%'.$keywords.'%")';
      // jika ada keywords maka akan disiapkan criteria nya
  }
 
@@ -232,7 +235,7 @@ $datagrid->edit_property = false;
 $datagrid->chbox_property = array('itemID', __('Add'));
 $datagrid->chbox_action_button = __('Add To Print Queue');
 $datagrid->chbox_confirm_msg = __('Add to print queue?');
-$datagrid->column_width = array('5%', '95%');
+$datagrid->column_width = array('18%', '47%', '35%');
 // set checkbox action URL
 $datagrid->chbox_form_URL = $_SERVER['PHP_SELF'] . '?' . httpQuery();
 // put the result into variables

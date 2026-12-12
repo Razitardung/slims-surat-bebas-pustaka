@@ -17,17 +17,9 @@ require_once SIMBIO . 'simbio_GUI/table/simbio_table.inc.php';
 require_once SIMBIO . 'simbio_GUI/form_maker/simbio_form_table_AJAX.inc.php';
 
 $defaultConfig = [
-    'fields' => [
-        'letternumber' => null,
-        'openstate' => null,
-        'closestate' => null,
-        'city' => null,
-        'librarian_position' => null,
-        'librarian' => null,
-        'numid' => null
-    ],
+    'fields' => getDefaultBebasPustakaFields(),
     'default_provider' => [
-        'MyDompdf', \BebasPustaka\Providers\Dompdf::class
+        'Dompdf', \BebasPustaka\Providers\Dompdf::class
     ]
 ];
 
@@ -37,18 +29,28 @@ if (isset($_POST['saveData'])) {
     foreach ($_FILES as $name => $detail) {
         if (empty($_FILES[$name]['name'])) continue;
 
-        $pluginStorage->upload($name, function($pluginStorage) use($sysconf) {
+        $targetBase = str_replace('image', '', $name);
+        $previousPath = getStaticImagePath($targetBase);
+
+        $uploaded = $pluginStorage->upload($name, function($pluginStorage) use($sysconf) {
             // Extension check
             $pluginStorage->isExtensionAllowed($sysconf['allowed_images']);
 
             // destroy it if failed
             if (!empty($pluginStorage->getError())) $pluginStorage->destroyIfFailed();
 
-        })->as($pluginDir . DS . 'static' . DS . str_replace('image', '', $name));
+        })->as($pluginDir . DS . 'static' . DS . $targetBase);
+
+        if ($uploaded->getUploadStatus() && $previousPath !== null) {
+            $newExt = strtolower(pathinfo($_FILES[$name]['name'], PATHINFO_EXTENSION));
+            $oldExt = strtolower(pathinfo($previousPath, PATHINFO_EXTENSION));
+            if ($newExt !== $oldExt && file_exists($previousPath)) {
+                @unlink($previousPath);
+            }
+        }
     }
     
     foreach ($_POST['fields'] as $key => $value) {
-        // if (!isset($defaultConfig['fields'][$key])) continue;
         $defaultConfig['fields'][$key] = $value;
     }
 
@@ -62,6 +64,7 @@ if (isset($_POST['saveData'])) {
 
     Config::createOrUpdate('bebas_pustaka', $defaultConfig);
 
+    utility::jsToastr('Sukses', 'Pengaturan surat bebas pustaka berhasil disimpan', 'success');
     echo <<<HTML
     <script>
         parent.$( '#preview' ).attr( 'src', function ( i, val ) { return val; });
@@ -70,17 +73,17 @@ if (isset($_POST['saveData'])) {
     exit;
 }
 
-$config = config('bebas_pustaka', $defaultConfig);
+$config = getBebasPustakaConfig();
 
 $config['fields'] = array_merge($config['fields'], [
-    'signature' => 'data:' . mime_content_type(getBaseDir('static/signature.png')) . ';base64, ' . base64_encode(getStatic('signature.png')),
-    'headerimage' => 'data:' . mime_content_type(getBaseDir('static/header.png')) . ';base64, ' . base64_encode(getStatic('header.png')),
+    'signature' => getStaticImageDataUri('signature'),
+    'headerimage' => getStaticImageDataUri('header'),
 ]);
 
 if (isset($_GET['preview'])) {
     // Register provider
     $provider = config('bebas_pustaka.default_provider', [
-        'MyDompdf', \BebasPustaka\Providers\Dompdf::class
+        'Dompdf', \BebasPustaka\Providers\Dompdf::class
     ]);
     Factory::registerProvider(...$provider);
 
@@ -99,52 +102,62 @@ $form->table_attr = 'id="dataList" cellpadding="0" cellspacing="0"';
 $form->table_header_attr = 'class="alterCell"';
 $form->table_content_attr = 'class="alterCell2"';
 
-// Provider l ist
-$form->addSelectList('provider', __('Provider'), array_map(function($provider){
+// Provider list
+$form->addSelectList('provider', 'Mesin PDF (Provider)', array_map(function($provider){
     $class = 'BebasPustaka\Providers\\' . str_replace('.php', '', $provider);
     return [
         $class,
         $class::$name
     ];
-}, getProviders()), $config['default_provider'], 'class="form-control"', 'Pilih default provider');
+}, getProviders()), $config['default_provider'], 'class="form-control"', 'Pilih engine pembuat PDF');
 
-// Provider l ist
-$form->addSelectList('template', __('Template'), array_map(function($template){
+// Template list
+$form->addSelectList('template', 'Template Surat', array_map(function($template){
     return [
         $template,
         basename(ucfirst(str_replace('.html', '', $template)))
     ];
-}, getTemplates()), $config['default_template']??'default.html', 'class="form-control"', 'Pilih default provider');
+}, getTemplates()), $config['default_template']??'default.html', 'class="form-control"', 'Pilih template surat bebas pustaka');
+
+$fieldLabels = [
+    'letternumber' => 'Format Nomor Surat',
+    'openstate' => 'Kalimat Pembuka',
+    'closestate' => 'Kalimat Penutup',
+    'city' => 'Kota Penerbitan',
+    'librarian_position' => 'Jabatan Penandatangan',
+    'librarian' => 'Nama Penandatangan',
+    'numid' => 'NIP / NUPTK / ID Petugas',
+    'headerimage' => 'Kop Surat Sekolah',
+    'signature' => 'Tanda Tangan / Stempel',
+];
 
 // Fields
 foreach ($config['fields'] as $label => $value) {
-    if (substr($value??'', 0,5) !== 'data:' && !in_array($label, ['openstate','closestate', 'letternumber'])) {
-        $form->addTextField('text', 'fields[' . $label . ']', $label, $value??'', 'class="form-control" style="width: 100%;"', '');   
-    } else if (in_array($label, ['openstate','closestate'])) {
-        $form->addTextField('textarea', 'fields[' . $label . ']', $label, $value??'', 'class="form-control" style="width: 100%;"', '');   
+    $displayLabel = $fieldLabels[$label] ?? $label;
+
+    if (in_array($label, ['headerimage', 'signature'], true)) {
+        $str_input = '<div class="row">';
+        $str_input .= '<div class="col-12">';
+        $str_input .= '<div id="imageFilename" class="s-margin__bottom-1">';
+        $str_input .= '<img src="' . $value .'" id="' . $label . '" class="d-block img-fluid rounded" alt="' . htmlspecialchars($displayLabel) . '">';
+        $str_input .= '</div>';
+        $str_input .= '</div>';
+        $str_input .= '<div class="custom-file col-12">';
+        $str_input .= simbio_form_element::textField('file', $label, '', 'data-img="#' . $label . '" class="custom-file-input" id="customFile_' . $label . '"');
+        $str_input .= '<label class="custom-file-label" for="customFile_' . $label . '">' . __('Choose file') . '</label>';
+        $str_input .= '</div>';
+        $str_input .= '<div class="mt-2 ml-2 text-muted small">Maksimal ' . config('max_image_upload') . ' KB (disarankan format PNG transparan)</div>';
+        $str_input .= '</div>';
+        $form->addAnything($displayLabel, $str_input);
+    } else if ($label === 'letternumber') {
+        $form->addAnything($displayLabel, '
+            <input type="text" class="form-control" name="fields[letternumber]" value="' . htmlspecialchars($value ?? '') . '"/>
+            <p class="text-muted small mt-1 mb-0">Placeholder tersedia: <code>{no}</code> (nomor urut permanen per siswa), <code>{rm}</code> (bulan Romawi), <code>{m}</code> (bulan angka), <code>{zm}</code> (tanggal 2 digit), <code>{y}</code> (tahun).</p>
+        ');
+    } else if (in_array($label, ['openstate', 'closestate'], true)) {
+        $form->addTextField('textarea', 'fields[' . $label . ']', $displayLabel, $value ?? '', 'class="form-control" rows="3" style="width: 100%;"', '');
     } else {
-        if ($label == 'letternumber') {
-            $form->addAnything($label, '
-                <input type="text" class="form-control" name="fields[letternumber]" value="' . ($value??'') . '"/>
-                <p>{no} : merupakan nomor surat. Nomor surat merekat pada setiap data anggota, jika surat bebas pustaka dicetak untuk ke sekian kalinya maka nomor yang akan digunakan adalah nomor sebelumnya.</p>
-            ');
-        } else {
-            $str_input = '<div class="row">';
-            $str_input .= '<div class="col-12">';
-            $str_input .= '<div id="imageFilename" class="s-margin__bottom-1">';
-            $str_input .= '<img src="' . $value .'" id="' . $label . '" class="d-block img-fluid rounded" alt="Image cover">';
-            $str_input .= '</div>';
-            $str_input .= '</div>';
-            $str_input .= '<div class="custom-file col-12">';
-            $str_input .= simbio_form_element::textField('file', $label, '', 'data-img="#' . $label . '" class="custom-file-input" id="customFile"');
-            $str_input .= '<label class="custom-file-label" for="customFile">' . __('Choose file') . '</label>';
-            $str_input .= '</div>';
-            $str_input .= ' <div class="mt-2 ml-2">Maximum ' . config('max_image_upload') . ' KB</div>';
-            $str_input .= '</div>';
-            $str_input .= '<textarea id="base64picstring" name="base64picstring" style="display: none;"></textarea>';
-            $str_input .= '</div></div></div>';
-            $form->addAnything($label, $str_input);
-        }
+        $form->addTextField('text', 'fields[' . $label . ']', $displayLabel, $value ?? '', 'class="form-control" style="width: 100%;"', '');
     }
 }
 

@@ -55,24 +55,18 @@ class Dompdf extends Contract
      */
     public function setContent(array $data = []):self
     {
-        // Template
-        $currentTemplate = config('bebas_pustaka.default_template', 'default.html');
+        $pluginConfig = getBebasPustakaConfig();
 
-        // Get dummy config if main config is not set
-        $fields = config('bebas_pustaka.fields', [
-            'letternumber' => 'nomor surat belum diatur',
-            'openstate' => 'kalimat pembuka belum diatur',
-            'closestate' => 'kalimat penutup belum diatur',
-            'city' => 'Nama kota belum diatur',
-            'librarian_position' => 'Posisi Pustakawan belum diatur',
-            'librarian' => 'Nama pustakawan belum diatur',
-            'numid' => 'NIK/NIP Pustakwan belum diatur'
-        ]);
+        // Template
+        $currentTemplate = $pluginConfig['default_template'] ?? 'default.html';
+
+        // Fields merged with Indonesian school defaults
+        $fields = $pluginConfig['fields'];
 
         // Static property such as header image and signature
         $fields = array_merge($fields, [
-            'signature' => 'data:' . mime_content_type(getBaseDir('static/signature.png')) . ';base64, ' . base64_encode(getStatic('signature.png')),
-            'headerimage' => 'data:' . mime_content_type(getBaseDir('static/header.png')) . ';base64, ' . base64_encode(getStatic('header.png')),
+            'signature' => getStaticImageDataUri('signature'),
+            'headerimage' => getStaticImageDataUri('header'),
         ]);
 
         $layout = 'layout.html';
@@ -86,8 +80,12 @@ class Dompdf extends Contract
         $content = '';
         if (count($data)) {
             foreach ($data as $order => $collection) {
-                // Combine data, default fields and static format
-                $collection = array_merge($collection, $fields, $this->getDefaultFormat(), getOrder($collection['member_id'],$fields['letternumber']));
+                if (empty($collection['inst_name'])) {
+                    $collection['inst_name'] = '-';
+                }
+
+                // Combine fields before format & order so nested placeholders in letternumber resolve properly
+                $collection = array_merge($fields, $collection, $this->getDefaultFormat(), getOrder($collection['member_id'], $fields['letternumber']));
 
                 // Concating content if the data is multiple
                 $content .= parseToTemplate(getTemplate($currentTemplate), $collection);
@@ -98,8 +96,16 @@ class Dompdf extends Contract
                 }
             }
         } else {
-            // just for preview is only need $fields
-            $content .= parseToTemplate(getTemplate($currentTemplate)??'', $fields);
+            // Preview uses sample school student data and current date/number format
+            $previewCollection = array_merge($fields, [
+                'member_id' => '2026001',
+                'member_name' => 'Ahmad Fauzan (Contoh)',
+                'inst_name' => 'XII IPA 1',
+                'member_address' => 'Jl. Pendidikan No. 10',
+            ], $this->getDefaultFormat(), [
+                'no' => '001',
+            ]);
+            $content .= parseToTemplate(getTemplate($currentTemplate) ?? '', $previewCollection);
         }
 
         // Finnaly throw processed content to the PDF Generator
@@ -130,7 +136,7 @@ class Dompdf extends Contract
     public function stream(?string $filename = null, ?array $options = null):void
     {
         $this->pdf->render();
-        $this->pdf->stream(($filename??md5('this') . 'pdf'), ($options??['Attachment' => false]));
+        $this->pdf->stream(($filename ?? 'surat-bebas-pustaka-' . date('YmdHis') . '.pdf'), ($options ?? ['Attachment' => false]));
         exit;
     }
     
