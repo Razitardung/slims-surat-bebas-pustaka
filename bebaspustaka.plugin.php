@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Bebas Pustaka
- * Plugin URI: https://github.com/drajathasan/slims-bebas-pustaka
+ * Plugin URI: https://github.com/Razitardung/slims-surat-bebas-pustaka
  * Description: Plugin untuk menyeleksi siswa/anggota tanpa tanggungan pinjaman aktif dan mencetak Surat Keterangan Bebas Pustaka (PDF).
  * Version: 3.0.0
  * Author: Drajat Hasan
