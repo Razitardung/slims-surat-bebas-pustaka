@@ -37,7 +37,7 @@ function httpQuery($query = [])
     return http_build_query(array_unique(array_merge($_GET, $query)));
 }
 
-$page_title = 'Bebas Pustaka';
+$page_title = 'Surat Bebas Pustaka';
 
 Plugins::run('bebas_pustaka_page_init');
 

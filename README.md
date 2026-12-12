@@ -18,8 +18,8 @@ Repository ini merupakan fork dan penyesuaian untuk kebutuhan perpustakaan sekol
    ```bash
    composer install
    ```
-3. Buka admin SLiMS → **System → Plugins**, lalu aktifkan plugin **Bebas Pustaka** agar migrasi tabel `bebas_pustaka_history` berjalan.
-4. Akses melalui modul **Circulation → Bebas Pustaka**.
+3. Buka admin SLiMS → **System → Plugins**, lalu aktifkan plugin **Surat Bebas Pustaka** agar migrasi tabel `bebas_pustaka_history` berjalan.
+4. Akses melalui modul **Circulation → Surat Bebas Pustaka**.
 
 ## Placeholder Template
 - Data siswa: `{member_id}`, `{member_name}`, `{inst_name}` (Kelas/Jurusan), `{member_address}`
